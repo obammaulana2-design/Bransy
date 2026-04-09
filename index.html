@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BrandSync Manager Dashboard</title>
+    <!-- Framework & Library -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- KONFIGURASI API ---
+        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzod-FzL8RIqrja5kbY5afimnMqwikjgO_V5DabvBFj5AyJ4CQ3a-vZ_54gTdJHqtnj/exec";
+        const apiKey = ""; // Opsional: Isi jika menggunakan Gemini AI
+
+        const ROLES = { MANAGER: 'manager', STAFF: 'staff' };
+        
+        // Komponen Icon Sederhana (Menggunakan Lucide CDN)
+        const Icon = ({ name, ...props }) => {
+            useEffect(() => { lucide.createIcons(); }, [name]);
+            return <i data-lucide={name} {...props}></i>;
+        };
+
+        const DIVISIONS = [
+            { id: 'Marketing', name: 'Marketing', icon: 'megaphone', color: 'text-blue-600', bg: 'bg-blue-50' },
+            { id: 'R&D', name: 'R&D', icon: 'flask-conical', color: 'text-purple-600', bg: 'bg-purple-50' },
+            { id: 'Affiliate', name: 'Affiliate', icon: 'users', color: 'text-orange-600', bg: 'bg-orange-50' },
+            { id: 'Konten', name: 'Konten', icon: 'clapperboard', color: 'text-pink-600', bg: 'bg-pink-50' },
+            { id: 'Live Stream', name: 'Live Stream', icon: 'video', color: 'text-red-600', bg: 'bg-red-50' },
+            { id: 'CRM', name: 'CRM', icon: 'heart-handshake', color: 'text-teal-600', bg: 'bg-teal-50' },
+        ];
+
+        function App() {
+            const [user, setUser] = useState(null);
+            const [reports, setReports] = useState([]);
+            const [activeTab, setActiveTab] = useState('Dashboard');
+            const [isFormOpen, setIsFormOpen] = useState(false);
+            const [isDataLoading, setIsDataLoading] = useState(false);
+            const [dbStatus, setDbStatus] = useState({ error: null, success: null });
+            const [loginCreds, setLoginCreds] = useState({ name: '', role: ROLES.STAFF, division: 'Marketing' });
+
+            const fetchReports = async () => {
+                if (!APPS_SCRIPT_URL) return;
+                setIsDataLoading(true);
+                try {
+                    const response = await fetch(APPS_SCRIPT_URL);
+                    const data = await response.json();
+                    setReports(Array.isArray(data) ? data : []);
+                    setDbStatus({ error: null, success: "Terhubung" });
+                } catch (error) {
+                    setDbStatus({ error: "Gagal memuat data", success: null });
+                } finally {
+                    setIsDataLoading(false);
+                }
+            };
+
+            useEffect(() => { if (user) fetchReports(); }, [user]);
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (loginCreds.name) setUser(loginCreds);
+            };
+
+            const handleFormSubmit = async (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const newReport = {
+                    division: user.role === ROLES.MANAGER ? fd.get('division') : user.division,
+                    achievement: fd.get('achievement'),
+                    challenge: fd.get('challenge'),
+                    status: fd.get('status'),
+                    createdBy: user.name
+                };
+
+                setIsDataLoading(true);
+                try {
+                    await fetch(APPS_SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        body: JSON.stringify(newReport)
+                    });
+                    setDbStatus({ error: null, success: "Laporan Terkirim!" });
+                    setTimeout(() => { setIsFormOpen(false); fetchReports(); }, 1500);
+                } catch (e) {
+                    setDbStatus({ error: "Gagal mengirim", success: null });
+                } finally {
+                    setIsDataLoading(false);
+                }
+            };
+
+            if (!user) {
+                return (
+                    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6">
+                        <div className="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden">
+                            <div className="p-12 bg-indigo-600 text-white text-center">
+                                <h2 className="text-4xl font-black tracking-tighter mb-2">BrandSync</h2>
+                                <p className="text-indigo-100 text-xs font-bold uppercase tracking-widest">Login Dashboard</p>
+                            </div>
+                            <form onSubmit={handleLogin} className="p-10 space-y-6">
+                                <input type="text" required className="w-full bg-slate-50 border-2 rounded-2xl p-4 outline-none font-bold" placeholder="Nama Anda" onChange={e => setLoginCreds({...loginCreds, name: e.target.value})} />
+                                <div className="grid grid-cols-2 gap-4">
+                                    <select className="w-full bg-slate-50 border-2 rounded-2xl p-4 outline-none font-bold" onChange={e => setLoginCreds({...loginCreds, role: e.target.value})}>
+                                        <option value={ROLES.STAFF}>Unit Lead</option>
+                                        <option value={ROLES.MANAGER}>Manager</option>
+                                    </select>
+                                    {loginCreds.role === ROLES.STAFF && (
+                                        <select className="w-full bg-slate-50 border-2 rounded-2xl p-4 outline-none font-bold" onChange={e => setLoginCreds({...loginCreds, division: e.target.value})}>
+                                            {DIVISIONS.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                        </select>
+                                    )}
+                                </div>
+                                <button className="w-full bg-slate-900 text-white font-black py-5 rounded-2xl hover:bg-indigo-600 transition-all">Masuk</button>
+                            </form>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen flex">
+                    {/* Simple Sidebar */}
+                    <aside className="w-72 bg-slate-900 text-white p-8 hidden lg:flex flex-col">
+                        <h1 className="text-2xl font-black mb-12 flex items-center gap-3">
+                            <Icon name="zap" className="text-indigo-500" /> BrandSync
+                        </h1>
+                        <nav className="flex-1 space-y-2">
+                            <button onClick={() => setActiveTab('Dashboard')} className={`w-full text-left px-5 py-4 rounded-2xl font-bold ${activeTab === 'Dashboard' ? 'bg-indigo-600' : 'text-slate-400 hover:bg-slate-800'}`}>Dashboard</button>
+                            {DIVISIONS.filter(d => user.role === ROLES.MANAGER || d.id === user.division).map(div => (
+                                <button key={div.id} onClick={() => setActiveTab(div.id)} className={`w-full text-left px-5 py-4 rounded-2xl font-bold ${activeTab === div.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-800'}`}>{div.name}</button>
+                            ))}
+                        </nav>
+                        <button onClick={() => setUser(null)} className="mt-auto text-rose-400 font-bold">Keluar</button>
+                    </aside>
+
+                    {/* Content */}
+                    <main className="flex-1 h-screen overflow-y-auto">
+                        <header className="h-24 bg-white border-b px-10 flex items-center justify-between sticky top-0 z-10">
+                            <div>
+                                <h2 className="text-xl font-black">{activeTab}</h2>
+                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{dbStatus.success || dbStatus.error}</p>
+                            </div>
+                            <button onClick={() => setIsFormOpen(true)} className="bg-indigo-600 text-white px-8 py-3.5 rounded-2xl font-black shadow-lg">Buat Laporan</button>
+                        </header>
+
+                        <div className="p-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                            {reports.filter(r => (activeTab === 'Dashboard' || r.division === activeTab) && (user.role === ROLES.MANAGER || r.division === user.division)).map((report, i) => (
+                                <div key={i} className="bg-white border rounded-[2rem] p-8 shadow-sm">
+                                    <div className="flex justify-between mb-4">
+                                        <span className="font-black text-indigo-600 uppercase text-xs tracking-widest">{report.division}</span>
+                                        <span className="text-[10px] font-black px-2 py-1 bg-slate-100 rounded-lg">{report.status}</span>
+                                    </div>
+                                    <p className="font-bold text-slate-800 mb-4">{report.achievement}</p>
+                                    <div className="bg-slate-50 p-4 rounded-xl text-xs text-slate-500">{report.challenge}</div>
+                                    <div className="mt-6 pt-4 border-t flex items-center gap-2 text-[10px] font-bold text-slate-400">
+                                        <Icon name="user" size={12} /> {report.createdBy} | {report.date}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </main>
+
+                    {/* Simple Form Modal */}
+                    {isFormOpen && (
+                        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+                            <form onSubmit={handleFormSubmit} className="bg-white w-full max-w-xl rounded-[2.5rem] p-10 space-y-6">
+                                <h3 className="text-2xl font-black">Laporan Progres</h3>
+                                {user.role === ROLES.MANAGER && (
+                                    <select name="division" className="w-full bg-slate-50 border p-4 rounded-2xl font-bold">
+                                        {DIVISIONS.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                    </select>
+                                )}
+                                <textarea name="achievement" required className="w-full bg-slate-50 border p-4 rounded-2xl h-32" placeholder="Pencapaian utama hari ini?"></textarea>
+                                <textarea name="challenge" required className="w-full bg-slate-50 border p-4 rounded-2xl h-32" placeholder="Hambatan yang dihadapi?"></textarea>
+                                <div className="grid grid-cols-3 gap-4">
+                                    {['Aman', 'Waspada', 'Kritis'].map(s => (
+                                        <label key={s} className="flex-1">
+                                            <input type="radio" name="status" value={s} defaultChecked={s === 'Aman'} className="sr-only peer" />
+                                            <div className="text-center p-3 border rounded-xl font-bold text-xs peer-checked:bg-slate-900 peer-checked:text-white cursor-pointer">{s}</div>
+                                        </label>
+                                    ))}
+                                </div>
+                                <div className="flex justify-end gap-4 pt-4">
+                                    <button type="button" onClick={() => setIsFormOpen(false)} className="font-bold text-slate-400">Batal</button>
+                                    <button className="bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black shadow-lg">Kirim Laporan</button>
+                                </div>
+                            </form>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
